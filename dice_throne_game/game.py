@@ -1,34 +1,53 @@
 import numpy as np
+import math
+from scipy.stats import binom
 # from typing import Optional
 
-from score_tables import Score_Table
+if __package__:
+  # Package import: ``import dice_throne_game.game``
+  from .score_tables import Score_Table
+else:
+  # Direct script execution: ``python dice_throne_game/game.py``
+  from score_tables import Score_Table
 
 def roll_dice(n, d, keep = None):
   if keep == None:
     dice = [0] * d
   else:
-    dice = keep
+    dice = list(keep)
     n -= sum(keep)
 
   for i in np.random.randint(0, d, n):
     dice[i] += 1 
 
-  return dice
+  return tuple(dice)
 
 def all_rolls(n, d, keep = None):
   if keep == None:
-    dice = [0] * d
+    dice = (0,) * d
   else:
     dice = keep
     n -= sum(keep)
 
-  #TODO: return all possible dice roll + probabilities
+  def _rolls_plus_probs(n, d):
+    if d == 1:
+      return [(1, (n,))]
 
-  return []
+    rolls = []
+    for x in range(n + 1):
+      other_rolls = _rolls_plus_probs(n-x, d-1)
+      for prob, roll in other_rolls:
+        new_roll = (x,) + roll
+        prob *= binom.pmf(x, n, 1/d)
+        rolls.append((prob, roll))
+
+    return rolls
+
+  rolls = _rolls_plus_probs(n, d)
+  rolls_plus_keep = [(prob, tuple([r + k for r, k in zip(roll, keep)])) for prob, roll in rolls]
+  return rolls_plus_keep
 
 def probability(roll):
-  
-  #TODO return probability of dice roll
   
   return 0
 
@@ -52,9 +71,10 @@ class Dice_Reroll_Problem:
     }
 
   def take_action(self, action):
-    if action not in self.actions(): return
+    if action not in self.actions(): return -1
     self.state["dice"] = roll_dice(self.n, self.d, action)
     self.state["rerolls"] -= 1
+    return 0
 
   def results(self, state, action):
     if action not in self.actions(state): return
@@ -64,8 +84,12 @@ class Dice_Reroll_Problem:
   def actions(self, state=None):
     if state == None: state = self.state
     
-    def dice_options(dice):
-      ...
+    def dice_options(dice: list[int]):
+      if len(dice) == 0:
+        return [()]
+      else:
+        prev_options = dice_options(dice[1:])
+        return [(r,) + o for o in prev_options for r in range(dice[0] + 1)]
     
     return dice_options(state["dice"])
 
@@ -82,3 +106,8 @@ class Dice_Reroll_Problem:
     else: 
       return self.scores.get_score(state["dice"])
 
+  def reset(self):
+    self.state = {
+      "dice": roll_dice(self.n, self.d),
+      "rerolls": self.r
+    }
