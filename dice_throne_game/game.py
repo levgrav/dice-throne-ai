@@ -23,10 +23,7 @@ def roll_dice(n, d, keep = None):
   return tuple(dice)
 
 def all_rolls(n, d, keep = None):
-  if keep == None:
-    dice = (0,) * d
-  else:
-    dice = keep
+  if keep != None:
     n -= sum(keep)
 
   def _rolls_plus_probs(n, d):
@@ -39,17 +36,13 @@ def all_rolls(n, d, keep = None):
       for prob, roll in other_rolls:
         new_roll = (x,) + roll
         prob *= binom.pmf(x, n, 1/d)
-        rolls.append((prob, roll))
+        rolls.append((prob, new_roll))
 
     return rolls
 
   rolls = _rolls_plus_probs(n, d)
   rolls_plus_keep = [(prob, tuple([r + k for r, k in zip(roll, keep)])) for prob, roll in rolls]
   return rolls_plus_keep
-
-def probability(roll):
-  
-  return 0
 
 class Dice_Reroll_Problem:
   scores: Score_Table

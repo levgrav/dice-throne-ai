@@ -1,11 +1,13 @@
 import matplotlib
+import time
+
 from agents.agent import Agent, Random_Agent
 from agents.dp_agent import DP_Agent
 from agents.mcts_agent import MCTS_Agent
 from dice_throne_game.score_tables import Score_Table, Random_Score_Table, Sum_Score_Table, Realistic_Score_Table
 from dice_throne_game.game import Dice_Reroll_Problem
 
-sample_size = 100
+sample_size = 1000
 
 def evaluate(agent: Agent, problem: Dice_Reroll_Problem) -> float: 
   scores = []
@@ -35,15 +37,37 @@ def eval_all():
     Dice_Reroll_Problem(Sum_Score_Table(10, 10), 10, 10, 2),
   ]
 
-  rand = Random_Agent()
-  dp = DP_Agent()
-  mcts = MCTS_Agent()
 
-  scores = {rand: [], dp: [], mcts: []}
+  scores = {"rand": [], "dp": [], "mcts": []}
 
-  for problem in problems:
-    scores[rand].append(evaluate(rand, problem))
-    # scores[dp].append(evaluate(dp, problem))
-    # scores[mcts].append(evaluate(mcts, problem))
+  for i, problem in enumerate(problems):
+    print(f"\nProblem {i}\n---------------------------")
+
+    print("Random Agent:")
+    start_time = time.time()
+    rand = Random_Agent()
+    end_time = time.time()
+    print(f"Setup ({end_time-start_time:.3f}s)")
+    
+    start_time = time.time()
+    score = evaluate(rand, problem)
+    end_time = time.time()
+    scores["rand"].append(score)
+    print(f"Score: {score} ({end_time-start_time:.3f}s)")
+    
+    print("DP Agent:")
+    start_time = time.time()
+    dp = DP_Agent(problem)
+    end_time = time.time()
+    print(f"Setup ({end_time-start_time:.3f}s)")
+    
+    start_time = time.time()
+    score = evaluate(dp, problem)
+    end_time = time.time()
+    scores["dp"].append(score)
+    print(f"Score: {score} ({end_time-start_time:.3f}s)")
+    
+    # mcts = MCTS_Agent()
+    # scores["mcts"].append(evaluate(mcts, problem))
 
   return scores

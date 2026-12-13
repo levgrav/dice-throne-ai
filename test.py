@@ -1,6 +1,8 @@
 from dice_throne_game.game import *
 from dice_throne_game.score_tables import *
 from agents.agent import *
+from agents.dp_agent import DP_Agent
+from agents.mcts_agent import MCTS_Agent
 from results.evaluate import eval_all
 
 # agent = Random_Agent()
@@ -23,3 +25,5 @@ from results.evaluate import eval_all
 # print(f"Average: {sum(scores) / len(scores)}")
 
 print(eval_all())
+# problem = Dice_Reroll_Problem(Realistic_Score_Table(), 5, 6, 2)
+# agent = DP_Agent(problem)
