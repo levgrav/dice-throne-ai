@@ -10,39 +10,6 @@ else:
   # Direct script execution: ``python dice_throne_game/game.py``
   from score_tables import Score_Table
 
-def roll_dice(n, d, keep = None):
-  if keep == None:
-    dice = [0] * d
-  else:
-    dice = list(keep)
-    n -= sum(keep)
-
-  for i in np.random.randint(0, d, n):
-    dice[i] += 1 
-
-  return tuple(dice)
-
-def all_rolls(n, d, keep = None):
-  if keep != None:
-    n -= sum(keep)
-
-  def _rolls_plus_probs(n, d):
-    if d == 1:
-      return [(1, (n,))]
-
-    rolls = []
-    for x in range(n + 1):
-      other_rolls = _rolls_plus_probs(n-x, d-1)
-      for prob, roll in other_rolls:
-        new_roll = (x,) + roll
-        prob *= binom.pmf(x, n, 1/d)
-        rolls.append((prob, new_roll))
-
-    return rolls
-
-  rolls = _rolls_plus_probs(n, d)
-  rolls_plus_keep = [(prob, tuple([r + k for r, k in zip(roll, keep)])) for prob, roll in rolls]
-  return rolls_plus_keep
 
 class Dice_Reroll_Problem:
   scores: Score_Table
@@ -59,20 +26,20 @@ class Dice_Reroll_Problem:
     self.r = r
 
     self.state = {
-      "dice": roll_dice(n, d),
+      "dice": self.roll_dice(n, d),
       "rerolls": r
     }
 
   def take_action(self, action):
     if action not in self.actions(): return -1
-    self.state["dice"] = roll_dice(self.n, self.d, action)
+    self.state["dice"] = self.roll_dice(self.n, self.d, action)
     self.state["rerolls"] -= 1
     return 0
 
   def results(self, state, action):
     if action not in self.actions(state): return
     
-    return [(p, {"dice": roll, "rerolls": state["rerolls"] - 1}) for p, roll in all_rolls(self.n, self.d, action)]
+    return [(p, {"dice": roll, "rerolls": state["rerolls"] - 1}) for p, roll in self.all_rolls(self.n, self.d, action)]
 
   def actions(self, state=None):
     if state == None: state = self.state
@@ -101,6 +68,40 @@ class Dice_Reroll_Problem:
 
   def reset(self):
     self.state = {
-      "dice": roll_dice(self.n, self.d),
+      "dice": self.roll_dice(self.n, self.d),
       "rerolls": self.r
     }
+
+  def roll_dice(self, n, d, keep = None):
+    if keep == None:
+      dice = [0] * d
+    else:
+      dice = list(keep)
+      n -= sum(keep)
+
+    for i in np.random.randint(0, d, n):
+      dice[i] += 1 
+
+    return tuple(dice)
+
+  def all_rolls(self, n, d, keep = None):
+    if keep != None:
+      n -= sum(keep)
+
+    def _rolls_plus_probs(n, d):
+      if d == 1:
+        return [(1, (n,))]
+
+      rolls = []
+      for x in range(n + 1):
+        other_rolls = _rolls_plus_probs(n-x, d-1)
+        for prob, roll in other_rolls:
+          new_roll = (x,) + roll
+          prob *= binom.pmf(x, n, 1/d)
+          rolls.append((prob, new_roll))
+
+      return rolls
+
+    rolls = _rolls_plus_probs(n, d)
+    rolls_plus_keep = [(prob, tuple([r + k for r, k in zip(roll, keep)])) for prob, roll in rolls]
+    return rolls_plus_keep
