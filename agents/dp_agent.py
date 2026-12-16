@@ -2,89 +2,57 @@ from scipy.stats import binom
 import time
 
 from agents.agent import Agent
-from dice_throne_game.game import Dice_Reroll_Problem, all_rolls
+from dice_throne_game.game import Dice_Reroll_Problem
 
 class DP_Agent(Agent):
   def __init__(self, problem: Dice_Reroll_Problem):
-    self.problem = problem
+    super().__init__(problem)
     self.roll_probs = {}
-    self.rolls = self.get_dice_sets(problem.n, problem.d)
+    self.rolls = self.problem.get_dice_sets(problem.n, problem.d)
     self.dice_sets = self.calculate_all_dice_sets()
-    self.values = self.calculate_all_values()
+    self.values = {}
+    self.calculate_all_values()
     
-    super().__init__()
+
+  def reinitialize(self):
+    return DP_Agent(self.problem)
 
   def get_action(self, state, actions):
-    action = max(actions, key = lambda action: self.values[(action, state["rerolls"], "action")])
-    # print(*[self.values[(action, state["rerolls"], "action")] for action in actions])
-    # print(action, self.values[(action, state["rerolls"], "action")])
+    if actions == ['roll']: return 'roll'
+    action = max(actions, key = lambda action: self.get_value(self.problem.results(state, action)))
     return action
 
   def calculate_all_values(self):
     '''
     DPE: score(dice, r, type) = 
       if r = 0: get_score(dice) 
-      if chance node: sum([score(roll, r-1, choice) * prob for prob, roll in all_rolls(n, d, keep = node["dice"])])
-      if choice node: max([score(action, r, chance) for action in actions(dice, r-1)])
+      if next_action == 'roll': sum([score(roll, r-1, choice) * prob for prob, roll in all_rolls(n, d, keep = node["dice"])])
+      if next_action == 'choose': max([score(action, r, chance) for action in actions(dice, r-1)])
     '''
-    values = {}
-    
     for roll in self.rolls:
-      values[(roll, 0, "roll")] = self.problem.scores.get_score(roll)
+      self.set_value({"dice": roll, "rerolls": 0, "next_action": 'choose'}, self.problem.scores.get_score(roll))
     
     for r in range(1, self.problem.r + 1):
-      # calculate values of actions
+      # calculate values chance nodes
       for dice_set in self.dice_sets:
-        values[(dice_set, r, "action")] = sum([
-          self.probability(roll) * values[(self.add_dice(roll, dice_set), r-1, "roll")] 
-          for roll in self.get_dice_sets(self.problem.n - sum(dice_set), self.problem.d)])
+        state = {"dice": dice_set, "rerolls": r, "next_action": 'roll'} 
+        self.set_value(state, sum([p * self.get_value(s) for p, s in self.problem.results(state, 'roll')]))
       
-      # calculate values of rolls
+      # calculate values of choice nodes
       for roll in self.rolls:
-        values[(roll, r, "roll")] = max([values[((dice_set, r, "action"))] for dice_set in self.problem.actions({"dice": roll, "rerolls": r})])
-
-    return values
-
-  def add_dice(self, dice1, dice2):
-    return tuple([dice1[i] + dice2[i] for i in range(len(dice1))])
-  
-  def sub_dice(self, dice1, dice2):
-    return tuple([dice1[i] - dice2[i] for i in range(len(dice1))])
+        state = {"dice": roll, "rerolls": r, "next_action": 'choose'}
+        self.set_value(state, max([self.get_value(self.problem.results(state, action)) for action in self.problem.actions(state)]))
 
   def calculate_all_dice_sets(self):
     dice_sets = []
     for n in range(self.problem.n + 1):
-      dice_sets += self.get_dice_sets(n, self.problem.d)
+      dice_sets += self.problem.get_dice_sets(n, self.problem.d)
 
     return dice_sets
 
-  def get_dice_sets(self, n, d):
-    if d == 1:
-      return [(n,)]
+  def set_value(self, state, value):
+    self.values[tuple(state.values())] = value
 
-    dice_sets = []
-    for x in range(n + 1):
-      for dice_set in self.get_dice_sets(n-x, d-1):
-        dice_sets.append((x,) + dice_set)
-
-    return dice_sets
-
-  def probability(self, roll, dice = None):
-    if dice != None:
-      roll = self.sub_dice(roll, dice)
-    roll = tuple(sorted(roll))
-
-    if (prob := self.roll_probs.get(roll)) != None:
-      return prob
-
-    def _prob(roll, n, d):
-      if d == 1: return 1
-
-      prob = _prob(roll[1:], n-roll[0], d - 1)
-      prob *= binom.pmf(roll[0], n, 1/d)
-      return prob
-
-    prob = _prob(roll, sum(roll), len(roll))
-    self.roll_probs[roll] = prob
-    return prob
+  def get_value(self, state):
+    return self.values.get(tuple(state.values()))
 

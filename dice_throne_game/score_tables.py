@@ -24,12 +24,18 @@ class Random_Score_Table(Score_Table):
     return np.random.random()
 
 class Sum_Score_Table(Score_Table):
-  def __init__(self, n, d):
-    self.n = n
-    self.d = d
+  def __init__(self):
+    self.n = None
+    self.d = None
     super().__init__({})
 
   def get_score(self, roll):
+    if self.n == None:
+      self.n = sum(roll)
+
+    if self.d == None:
+      self.d = len(roll)
+
     if (score := self.scores.get(roll)) != None:
       return score
         
