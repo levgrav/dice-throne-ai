@@ -1,67 +1,77 @@
 import numpy as np
+import random
 import math
 
 from agents.agent import Agent
 from dice_throne_game.game import Dice_Reroll_Problem
 
 class MCT_Node:
-  def __init__(self, state, action_type, parent = None):
+  def __init__(self, state, parent = None, p = 1):
     self.state = state
-    self.action_type = action_type
     self.parent = parent
     self.children = {}
     self.N = 0
     self.U = 0
-    self.next_select = None
+    self.p = p
 
 class MCTS_Agent(Agent):
-  def __init__(self, problem: Dice_Reroll_Problem, N: int):
-    self.problem = problem
+  def __init__(self, problem: Dice_Reroll_Problem, N: int = 100):
+    super().__init__(problem)
     self.N = N
-    super().__init__()
+
+  def reinitialize(self):
+    return MCTS_Agent(self.problem, self.N)
 
   def get_action(self, state, actions):
-    root = MCT_Node(state=state, action_type="roll")
+    if len(actions) == 1: return actions[0]
+
+    root = MCT_Node(state=state)
 
     for _ in range(self.N):
       leaf = self.select(root)
       child = self.expand(leaf)
-      result = self.simulate(child.state, child.action_type)
+      result = self.simulate(child.state)
       self.backprop(child, result)
 
-    return -1
+    return max(actions, key=lambda a: self.get_node(root, a).U)
+
+  def get_node(self, node, action):
+    for child, a in node.children.items():
+      if a == action:
+        return child
 
   def select(self, node: MCT_Node):
-    if node.action_type == "roll":
-      if len(node.children) > 0:
-        self.select(max(node.children.keys(), key = self.ucb))
-      else:
-        return node
-    elif node.action_type == "action":
-      if len(node.children) > 0:
-        # ensure even selection accross children
-        ...
-      else:
-        return node
-  
+    if len(node.children) > 0:
+      if node.state["next_action"] == "choose":
+        return self.select(max(node.children.keys(), key = self.ucb))
+      elif node.state["next_action"] == "roll":
+        return self.select(min(node.children.keys(), key = lambda child: child.N / child.p))
+      
+    else:
+      return node
+
   def expand(self, node: MCT_Node):
-    if node.action_type == "roll":
-      if len(node.children) == 0 and not self.problem.is_terminal(node.state):
+    if len(node.children) == 0 and not self.problem.is_terminal(node.state):
+      if node.state["next_action"] == 'choose':
         node.children = {
-          MCT_Node(state=self.problem.result(node.state, action), action_type="action", parent=node): action 
+          MCT_Node(state=self.problem.results(node.state, action), parent=node): action 
           for action in self.problem.actions(node.state) 
         }
-      return self.select(node)
-    elif node.action_type == "action":
-      # expand chance node with probabilities
-      ...
+      elif node.state["next_action"] == 'roll':
+        node.children = {
+          MCT_Node(state=state, parent=node, p = prob): 'roll'
+          for prob, state in self.problem.results(node.state, 'roll')
+        }
+    return self.select(node)
 
-  def simulate(self, state, action_type):
+  def simulate(self, state):
     while not self.problem.is_terminal(state):
-      if action_type == "roll":
-        ...
-      elif action_type == "action":
-        ...
+      if state["next_action"] == 'roll':
+        probs, states = zip(*self.problem.results(state, 'roll'))
+        state = random.choices(states, weights=probs)[0]
+      elif state["next_action"] == 'choose':
+        action = random.choice(self.problem.actions(state))
+        state = self.problem.results(state, action)
     return self.problem.utility(state)
 
   def backprop(self, node: MCT_Node, utility):
@@ -71,4 +81,4 @@ class MCTS_Agent(Agent):
       self.backprop(node.parent, utility)
 
   def ucb(self, node: MCT_Node, C=1.41):
-    np.inf if node.N == 0 else node.U + C * np.sqrt(np.log(node.parent.N) / node.N)
+    return np.inf if node.N == 0 else node.U + C * np.sqrt(np.log(node.parent.N) / node.N)

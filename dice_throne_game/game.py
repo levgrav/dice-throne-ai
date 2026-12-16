@@ -27,22 +27,43 @@ class Dice_Reroll_Problem:
 
     self.state = {
       "dice": self.roll_dice(n, d),
-      "rerolls": r
+      "rerolls": r,
+      "next_action": 'choose' 
     }
 
+    self.roll_probs = {}
+
   def take_action(self, action):
-    if action not in self.actions(): return -1
-    self.state["dice"] = self.roll_dice(self.n, self.d, action)
-    self.state["rerolls"] -= 1
+    if not self.valid_action(self.state, action): return -1
+    elif self.state["next_action"] == 'roll':
+      self.state["dice"] = self.roll_dice(self.n, self.d, self.state["dice"])
+      self.state["rerolls"] -= 1
+      self.state["next_action"] = 'choose'
+    elif self.state["next_action"] == 'choose': 
+      self.state["dice"] = action
+      self.state["next_action"] = 'roll'
     return 0
 
   def results(self, state, action):
-    if action not in self.actions(state): return
-    
-    return [(p, {"dice": roll, "rerolls": state["rerolls"] - 1}) for p, roll in self.all_rolls(self.n, self.d, action)]
+    if not self.valid_action(state, action): 
+      return
+    if action == 'roll':
+      results = []
+      for roll in self.get_dice_sets(self.n - sum(state["dice"]), self.d): 
+        new_state = {
+          "dice": self.add_dice(roll, state["dice"]),
+          "rerolls": state["rerolls"] - 1,
+          "next_action": 'choose'
+        }
+        results.append((self.probability(roll), new_state))
+      return results
+    else: 
+      return {"dice": action, "rerolls": state["rerolls"], "next_action": 'roll'} 
 
   def actions(self, state=None):
     if state == None: state = self.state
+
+    if state['next_action'] == 'roll': return ['roll']
     
     def dice_options(dice: list[int]):
       if len(dice) == 0:
@@ -69,7 +90,8 @@ class Dice_Reroll_Problem:
   def reset(self):
     self.state = {
       "dice": self.roll_dice(self.n, self.d),
-      "rerolls": self.r
+      "rerolls": self.r,
+      "next_action": 'choose'
     }
 
   def roll_dice(self, n, d, keep = None):
@@ -84,24 +106,45 @@ class Dice_Reroll_Problem:
 
     return tuple(dice)
 
-  def all_rolls(self, n, d, keep = None):
-    if keep != None:
-      n -= sum(keep)
-
-    def _rolls_plus_probs(n, d):
+  def get_dice_sets(self, n, d):
       if d == 1:
-        return [(1, (n,))]
-
-      rolls = []
+        return [(n,)]
+  
+      dice_sets = []
       for x in range(n + 1):
-        other_rolls = _rolls_plus_probs(n-x, d-1)
-        for prob, roll in other_rolls:
-          new_roll = (x,) + roll
-          prob *= binom.pmf(x, n, 1/d)
-          rolls.append((prob, new_roll))
+        for dice_set in self.get_dice_sets(n-x, d-1):
+          dice_sets.append((x,) + dice_set)
+  
+      return dice_sets
 
-      return rolls
+  def add_dice(self, dice1, dice2):
+    return tuple([dice1[i] + dice2[i] for i in range(len(dice1))])
+  
+  def sub_dice(self, dice1, dice2):
+    return tuple([dice1[i] - dice2[i] for i in range(len(dice1))])
+  
+  def probability(self, roll, dice = None):
+    if dice != None:
+      roll = self.sub_dice(roll, dice)
+    roll = tuple(sorted(roll))
 
-    rolls = _rolls_plus_probs(n, d)
-    rolls_plus_keep = [(prob, tuple([r + k for r, k in zip(roll, keep)])) for prob, roll in rolls]
-    return rolls_plus_keep
+    if (prob := self.roll_probs.get(roll)) != None:
+      return prob
+
+    def _prob(roll, n, d):
+      if d == 1: return 1
+
+      prob = _prob(roll[1:], n-roll[0], d - 1)
+      prob *= binom.pmf(roll[0], n, 1/d)
+      return prob
+
+    prob = _prob(roll, sum(roll), len(roll))
+    self.roll_probs[roll] = prob
+    return prob
+
+  def valid_action(self, state, action):
+    if state['next_action'] == 'roll' and action == 'roll': return True
+    elif state['next_action'] == 'choose':
+      for ds, da in zip(state["dice"], action):
+        if da > ds: return False
+      return True
