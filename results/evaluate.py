@@ -51,7 +51,7 @@ def eval_all(output_file = None):
       result = evaluate(agent_type, problem, 100)
       results.append({
         'agent': agent_type.__name__,
-        'score_table': type(problem[1]).__name__,
+        'score_table': problem[1].__name__,
         'n': problem[2],
         'd': problem[3],
         'r': problem[4],
