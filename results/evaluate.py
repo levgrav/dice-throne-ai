@@ -163,15 +163,4 @@ def eval_mcts_N(output_file = None):
     return results
 
 
-
-  if output_file != None:
-    headers = list(results[0].keys())
-    rows = [list(result.values()) for result in results]
-    with open(output_file, mode='w', newline='', encoding='utf-8') as file:
-      writer = csv.writer(file)
-      writer.writerow(headers)
-      writer.writerows(rows)
-  else:
-    return results
-
     

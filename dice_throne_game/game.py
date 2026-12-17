@@ -1,15 +1,7 @@
 import numpy as np
 import math
 from scipy.stats import binom
-# from typing import Optional
-
-if __package__:
-  # Package import: ``import dice_throne_game.game``
-  from .score_tables import Score_Table
-else:
-  # Direct script execution: ``python dice_throne_game/game.py``
-  from score_tables import Score_Table
-
+from .score_tables import Score_Table
 
 class Dice_Reroll_Problem:
   scores: Score_Table

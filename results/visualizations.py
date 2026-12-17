@@ -259,6 +259,92 @@ def plot_size_scaling(data: pd.DataFrame, output: Path) -> None:
     finish_figure(fig, output, "size_scaling.png")
 
 
+def plot_size_total_time(data: pd.DataFrame, output: Path) -> None:
+    """Compare elapsed time per game against n, r, and d."""
+    data = add_derived_columns(data)
+    labels = {
+        "n": "Number of dice (n)",
+        "r": "Rerolls available (r)",
+        "d": "Face/count buckets (d)",
+    }
+    summaries = {
+        variable: data.groupby(["score_table", "agent", variable], as_index=False)
+        .agg(elapsed_per_game=("elapsed_per_game", "mean"))
+        .sort_values(variable)
+        for variable in labels
+    }
+
+    fig, axes = plt.subplots(1, 3, figsize=(16, 5.5), sharey=True,
+                             constrained_layout=True)
+    for ax, (variable, xlabel) in zip(axes, labels.items()):
+        summary = summaries[variable]
+        for (table, agent), frame in summary.groupby(["score_table", "agent"], sort=True):
+            label = f"{agent_name(agent)} - {table_name(table)}"
+            color = AGENT_COLORS[agent]
+            linestyle = "-" if table == "Random_Score_Table" else "--"
+            ax.plot(frame[variable], frame["elapsed_per_game"], marker="o",
+                    color=color, linestyle=linestyle, label=label)
+        ax.set_title(f"Elapsed time per game vs. {variable}")
+        ax.set_xlabel(xlabel)
+        if variable == "r":
+            ax.set_xticks(sorted(summary[variable].unique()))
+        ax.set_yscale("log")
+        style_axes(ax)
+
+    axes[0].set_ylabel("Elapsed time per game (seconds)")
+    handles, legend_labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, legend_labels, loc="upper center", bbox_to_anchor=(0.5, 0.01),
+               ncol=3, frameon=False, fontsize=9)
+    fig.suptitle(
+        "Elapsed time per game versus game variables",
+        fontsize=15,
+    )
+    finish_figure(fig, output, "size_total_time_vs_variables.png")
+
+
+def plot_size_score_vs_variables(data: pd.DataFrame, output: Path) -> None:
+    """Compare mean score against n, r, and d."""
+    data = add_derived_columns(data)
+    labels = {
+        "n": "Number of dice (n)",
+        "r": "Rerolls available (r)",
+        "d": "Face/count buckets (d)",
+    }
+    summaries = {
+        variable: data.groupby(["score_table", "agent", variable], as_index=False)
+        .agg(score_pct=("score_pct", "mean"))
+        .sort_values(variable)
+        for variable in labels
+    }
+
+    fig, axes = plt.subplots(1, 3, figsize=(16, 5.5), sharey=True,
+                             constrained_layout=True)
+    for ax, (variable, xlabel) in zip(axes, labels.items()):
+        summary = summaries[variable]
+        for (table, agent), frame in summary.groupby(["score_table", "agent"], sort=True):
+            label = f"{agent_name(agent)} - {table_name(table)}"
+            color = AGENT_COLORS[agent]
+            linestyle = "-" if table == "Random_Score_Table" else "--"
+            ax.plot(frame[variable], frame["score_pct"], marker="o",
+                    color=color, linestyle=linestyle, label=label)
+        ax.set_title(f"Score vs. {variable}")
+        ax.set_xlabel(xlabel)
+        if variable == "r":
+            ax.set_xticks(sorted(summary[variable].unique()))
+        ax.set_ylim(0, 100)
+        style_axes(ax)
+
+    axes[0].set_ylabel("Mean normalized final score (%)")
+    handles, legend_labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, legend_labels, loc="upper center", bbox_to_anchor=(0.5, 0.01),
+               ncol=3, frameon=False, fontsize=9)
+    fig.suptitle(
+        "Mean score versus game variables",
+        fontsize=15,
+    )
+    finish_figure(fig, output, "size_score_vs_variables.png")
+
+
 def plot_realistic_options(data: pd.DataFrame, output: Path) -> None:
     """Generate several alternative views of the realistic benchmark."""
     data = add_derived_columns(data)
@@ -388,8 +474,7 @@ def plot_mcts_options(data: pd.DataFrame, output: Path) -> None:
         score_ax.set_ylabel("Score (%)")
         runtime_ax.set_yscale("log")
         runtime_ax.set_ylabel("Seconds/game")
-    fig.suptitle("MCTS score and runtime by reroll budget\nTop two rows: score; bottom two rows: runtime",
-                 fontsize=16)
+    fig.suptitle("MCTS score and runtime by reroll budget", fontsize=16)
     finish_figure(fig, output, "mcts_score_runtime_by_roll.png")
 
 
@@ -417,7 +502,7 @@ def plot_size_options(data: pd.DataFrame, output: Path) -> None:
             style_axes(ax)
     fig.colorbar(ScalarMappable(norm=d_norm, cmap="viridis"), ax=axes,
                  label="Face/count buckets (d)", shrink=0.7)
-    fig.suptitle("Score vs. dice count\nEach panel is one agent/table; color represents d", fontsize=16)
+    fig.suptitle("Score vs. dice count", fontsize=16)
     finish_figure(fig, output, "size_score_vs_dice.png")
 
     # Score versus face/count buckets. Again, one panel per agent/table.
@@ -438,7 +523,7 @@ def plot_size_options(data: pd.DataFrame, output: Path) -> None:
             style_axes(ax)
     fig.colorbar(ScalarMappable(norm=n_norm, cmap="plasma"), ax=axes,
                  label="Number of dice (n)", shrink=0.7)
-    fig.suptitle("Score vs. face/count buckets\nEach panel is one agent/table; color represents n", fontsize=16)
+    fig.suptitle("Score vs. face/count buckets", fontsize=16)
     finish_figure(fig, output, "size_score_vs_buckets.png")
 
     # Runtime and quality on the same x variable, separated by table.
@@ -466,8 +551,9 @@ def plot_size_options(data: pd.DataFrame, output: Path) -> None:
     finish_figure(fig, output, "size_quality_vs_runtime.png")
 
     # Correlation overview of the numeric variables in the size experiment.
-    numeric = data[["n", "d", "r", "ex_time", "stime_mn", "atime_mn", "score_mn"]].copy()
-    numeric.columns = ["dice n", "buckets d", "rerolls r", "batch time", "setup time", "action time", "score"]
+    data = add_derived_columns(data)
+    numeric = data[["n", "d", "r", "elapsed_per_game", "stime_mn", "atime_mn", "score_mn"]].copy()
+    numeric.columns = ["dice n", "buckets d", "rerolls r", "elapsed time/game", "setup time", "action time", "score"]
     correlation = numeric.corr(numeric_only=True)
     fig, ax = plt.subplots(figsize=(8, 7), constrained_layout=True)
     image = ax.imshow(correlation, vmin=-1, vmax=1, cmap="coolwarm")
@@ -501,6 +587,8 @@ def main() -> None:
     sizes = load_results(ROOT / "results_sizes.csv")
     plot_size_heatmaps(sizes, args.output)
     plot_size_scaling(sizes, args.output)
+    plot_size_total_time(sizes, args.output)
+    plot_size_score_vs_variables(sizes, args.output)
     plot_size_options(sizes, args.output)
     print(f"Wrote charts to {args.output.resolve()}")
 
