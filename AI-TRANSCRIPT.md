@@ -465,4 +465,4 @@ Updated `visualizations.py`:
 - Removed the repeated “error bars = ±1 SD” text from the panel title.
 - Kept one clear figure-level subtitle: **“Error bars show ±1 sample standard deviation across games.”**
 - Regenerated `realistic_benchmark.png`.
-- Verified the Python file has no reported errors..md
+- Verified the Python file has no reported errors.
