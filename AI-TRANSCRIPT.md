@@ -835,6 +835,61 @@ Updated:
 Heatmap values now display two decimals instead of rounding to `0` or `1`.
 
 All charts were regenerated in `results/plots/`, and `visualizations.py` has no reported errors.
+
+User: make a plot that compares random, sum and realistic  scores and execution times for the problem sizes that match up between sizes experiment and realistic experiment
+
+Codex: I’ll add a readable 2×3 comparison: one column per agent, with score on the top row and elapsed seconds per game on the bottom row. It will use only the overlapping configuration `n=5, d=6, r=1–5`, comparing Random, Sum, and Realistic score tables.
+
+Ran terminal command: $s=Import-Csv '"'results/results_sizes.csv'; "'$r=Import-Csv '"'results/results_realistic.csv'; Write-Output 'Size matches around n=5,d=6:'; "'$s | Where-Object {$_.n -eq '"'5' -and "'$_.d -eq '"'6' -and "'$_.r -eq '"'1'} | Select-Object agent,score_table,n,d,r,score_mn,ex_time,score_ss; Write-Output 'Realistic rows:'; "'$r | Select-Object -First 3 | Select-Object agent,score_table,n,d,r,score_mn,ex_time,score_ss
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+Ran terminal command: & 'C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\.venv\Scripts\python.exe' -m py_compile results\visualizations.py; & 'C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\.venv\Scripts\python.exe' results\visualizations.py
+
+Checked , no problems found
+
+
+
+Added `matching_table_comparison.png`.
+
+It compares Random, Sum, and Realistic score tables for the shared configuration:
+
+- `n = 5`
+- `d = 6`
+- `r = 1–5`
+
+The chart has:
+
+- Top row: normalized mean score with ±1 SD error bars
+- Bottom row: elapsed seconds per game
+- Separate columns for Random, DP, and MCTS agents
+
+The implementation is in `visualizations.py`, and it generated successfully with no reported errors.
+
+User: use differenc tolors for this one becaule those colors were used to differentiate agents before and it is slightly confusing
+
+Codex: I’ll keep agent identity encoded by the columns and change the line colors to a separate score-table palette, so Random, Sum, and Realistic no longer resemble the agent colors used elsewhere.
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+Ran terminal command: & 'C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\.venv\Scripts\python.exe' results\visualizations.py
+
+Checked , no problems found
+
+
+
+Updated `matching_table_comparison.png` with a separate score-table color palette:
+
+- **Random:** Purple
+- **Sum:** Red
+- **Realistic:** Teal
+
+The agent differences remain represented by the chart columns, so the colors no longer conflict with the agent colors used elsewhere. `visualizations.py` was regenerated successfully.
 ## Create a clean report diagram
 
 > Make this into a diagram that is clear to use in a report. It should have a white background with black outlines and text. Colors should be used, but not overdone. Do not include any of the art.

@@ -43,6 +43,12 @@ AGENT_COLORS = {
     "MCTS_Agent": "#54A24B",
 }
 
+TABLE_COLORS = {
+    "Random_Score_Table": "#7A5195",
+    "Sum_Score_Table": "#E45756",
+    "Realistic_Score_Table": "#72B7B2",
+}
+
 NUMERIC_COLUMNS = [
     "N", "n", "d", "r", "ex_time", "stime_ss", "stime_mn", "stime_sd",
     "atime_ss", "atime_mn", "atime_sd", "score_ss", "score_mn", "score_sd",
@@ -344,6 +350,60 @@ def plot_size_score_vs_variables(data: pd.DataFrame, output: Path) -> None:
     finish_figure(fig, output, "size_score_vs_variables.png")
 
 
+def plot_matching_table_comparison(
+    sizes: pd.DataFrame, realistic: pd.DataFrame, output: Path
+) -> None:
+    """Compare score tables at the overlapping n=5, d=6 problem size."""
+    columns = ["agent", "score_table", "r", "score_mn", "score_sd", "ex_time", "score_ss",
+               "elapsed_per_game"]
+    sizes = add_derived_columns(sizes)
+    realistic = add_derived_columns(realistic)
+    sizes = sizes[
+        (sizes["n"] == 5) & (sizes["d"] == 6) & (sizes["r"] <= 5)
+    ][columns]
+    realistic = realistic[
+        (realistic["n"] == 5) & (realistic["d"] == 6) & (realistic["r"] <= 5)
+    ][columns]
+    data = pd.concat([sizes, realistic], ignore_index=True)
+
+    agents = [agent for agent in AGENT_COLORS if agent in data["agent"].unique()]
+    tables = ["Random_Score_Table", "Sum_Score_Table", "Realistic_Score_Table"]
+    fig, axes = plt.subplots(2, len(agents), figsize=(15, 8), sharex=True,
+                             constrained_layout=True)
+
+    for column, agent in enumerate(agents):
+        score_ax = axes[0, column]
+        time_ax = axes[1, column]
+        subset = data[data["agent"] == agent]
+        for table in tables:
+            frame = subset[subset["score_table"] == table].sort_values("r")
+            if frame.empty:
+                continue
+            label = table_name(table)
+            color = TABLE_COLORS[table]
+            score_ax.errorbar(frame["r"], frame["score_mn"], yerr=frame["score_sd"],
+                              marker="o", capsize=3, color=color, label=label)
+            time_ax.plot(frame["r"], frame["elapsed_per_game"], marker="o",
+                         color=color, label=label)
+
+        score_ax.set_title(agent_name(agent))
+        score_ax.set_ylim(0, 1)
+        score_ax.set_ylabel("Mean score (0–1)\n±1 SD")
+        time_ax.set_yscale("log")
+        time_ax.set_xlabel("Rerolls available (r)")
+        time_ax.set_ylabel("Elapsed seconds per game")
+        time_ax.set_xticks(range(1, 6))
+        style_axes(score_ax)
+        style_axes(time_ax)
+
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.01),
+               ncol=3, frameon=False)
+    fig.suptitle("Score-table comparison at matching problem size (n=5, d=6)",
+                 fontsize=16)
+    finish_figure(fig, output, "matching_table_comparison.png")
+
+
 def plot_realistic_options(data: pd.DataFrame, output: Path) -> None:
     """Generate several alternative views of the realistic benchmark."""
     data = add_derived_columns(data)
@@ -588,6 +648,7 @@ def main() -> None:
     plot_size_scaling(sizes, args.output)
     plot_size_total_time(sizes, args.output)
     plot_size_score_vs_variables(sizes, args.output)
+    plot_matching_table_comparison(sizes, realistic, args.output)
     plot_size_options(sizes, args.output)
     print(f"Wrote charts to {args.output.resolve()}")
 
