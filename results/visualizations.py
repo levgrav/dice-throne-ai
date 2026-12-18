@@ -80,8 +80,7 @@ def add_derived_columns(data: pd.DataFrame) -> pd.DataFrame:
     data["elapsed_per_game"] = data["ex_time"] / data["score_ss"]
     data["setup_ms_per_game"] = data["stime_mn"] * 1_000
     data["action_ms_per_decision"] = data["atime_mn"] * 1_000
-    data["score_pct"] = data["score_mn"] * 100
-    data["score_sd_pct"] = data["score_sd"] * 100
+    data["score"] = data["score_mn"]
     return data
 
 
@@ -104,7 +103,7 @@ def plot_realistic(data: pd.DataFrame, output: Path) -> None:
         frame = frame.sort_values("r")
         color = AGENT_COLORS[agent]
         label = agent_name(agent)
-        axes[0, 0].errorbar(frame["r"], frame["score_pct"], yerr=frame["score_sd_pct"],
+        axes[0, 0].errorbar(frame["r"], frame["score"], yerr=frame["score_sd"],
                              marker="o", capsize=3, label=label, color=color)
         axes[0, 1].plot(frame["r"], frame["elapsed_per_game"], marker="o", label=label, color=color)
         axes[1, 0].plot(frame["r"], frame["setup_ms_per_game"], marker="o", label=label, color=color)
@@ -112,7 +111,7 @@ def plot_realistic(data: pd.DataFrame, output: Path) -> None:
 
     panels = [
         ("Mean score by reroll budget",
-         "Mean normalized final score (%)", False),
+         "Mean normalized final score (0–1)", False),
         ("Elapsed time per game", "Seconds per game", True),
         ("Agent setup time", "Milliseconds per game", True),
         ("Action-selection time", "Milliseconds per decision", True),
@@ -124,7 +123,7 @@ def plot_realistic(data: pd.DataFrame, output: Path) -> None:
         if log_scale:
             ax.set_yscale("log")
         style_axes(ax)
-    axes[0, 0].set_ylim(0, 100)
+    axes[0, 0].set_ylim(0, 1)
     axes[0, 0].legend(frameon=False)
     fig.suptitle("Realistic score-table benchmark\nError bars show ±1 sample standard deviation across games",
                  fontsize=16)
@@ -135,23 +134,23 @@ def plot_mcts_scaling(data: pd.DataFrame, output: Path) -> None:
     """Plot MCTS quality and runtime versus simulations, aggregated by reroll."""
     data = add_derived_columns(data)
     summary = data.groupby("N", as_index=False).agg(
-        score_pct=("score_pct", "mean"),
-        score_low=("score_pct", "min"),
-        score_high=("score_pct", "max"),
+        score=("score", "mean"),
+        score_low=("score", "min"),
+        score_high=("score", "max"),
         elapsed_per_game=("elapsed_per_game", "mean"),
         action_ms_per_decision=("action_ms_per_decision", "mean"),
     ).sort_values("N")
 
     fig, axes = plt.subplots(1, 3, figsize=(16, 5.5), constrained_layout=True)
     x = summary["N"]
-    axes[0].plot(x, summary["score_pct"], marker="o", color=AGENT_COLORS["MCTS_Agent"])
+    axes[0].plot(x, summary["score"], marker="o", color=AGENT_COLORS["MCTS_Agent"])
     axes[0].fill_between(x, summary["score_low"], summary["score_high"], alpha=0.2,
                          color=AGENT_COLORS["MCTS_Agent"], label="Range across reroll budgets")
     axes[1].plot(x, summary["elapsed_per_game"], marker="o", color="#7A5195")
     axes[2].plot(x, summary["action_ms_per_decision"], marker="o", color="#EF5675")
 
     panels = [
-        ("MCTS score", "Mean normalized final score (%)", False),
+        ("MCTS score", "Mean normalized final score (0–1)", False),
         ("MCTS cost", "Elapsed seconds per game", True),
         ("Decision cost", "Milliseconds per action decision", True),
     ]
@@ -163,7 +162,7 @@ def plot_mcts_scaling(data: pd.DataFrame, output: Path) -> None:
         if log_scale:
             ax.set_yscale("log")
         style_axes(ax)
-    axes[0].set_ylim(0, 100)
+    axes[0].set_ylim(0, 1)
     axes[0].legend(frameon=False, fontsize=8)
     fig.suptitle("MCTS simulation-count scaling (averaged over reroll budgets)", fontsize=16)
     finish_figure(fig, output, "mcts_scaling.png")
@@ -175,12 +174,12 @@ def plot_mcts_scores_by_roll(data: pd.DataFrame, output: Path) -> None:
     fig, axes = plt.subplots(2, 4, figsize=(16, 7), sharex=True, sharey=True, constrained_layout=True)
     for ax, (roll, frame) in zip(axes.flat, data.groupby("r", sort=True)):
         frame = frame.sort_values("N")
-        ax.plot(frame["N"], frame["score_pct"], marker="o", color=AGENT_COLORS["MCTS_Agent"])
+        ax.plot(frame["N"], frame["score"], marker="o", color=AGENT_COLORS["MCTS_Agent"])
         ax.set_title(f"r = {int(roll)}")
         ax.set_xscale("log", base=2)
-        ax.set_ylim(0, 100)
+        ax.set_ylim(0, 1)
         ax.set_xlabel("N simulations")
-        ax.set_ylabel("Score (%)")
+        ax.set_ylabel("Score (0–1)")
         style_axes(ax)
     fig.suptitle("MCTS score response by reroll budget", fontsize=16)
     finish_figure(fig, output, "mcts_scores_by_roll.png")
@@ -191,12 +190,12 @@ def plot_size_heatmaps(data: pd.DataFrame, output: Path) -> None:
     data = add_derived_columns(data)
     pairs = [(agent, table) for agent in data["agent"].unique() for table in data["score_table"].unique()]
     fig, axes = plt.subplots(3, 2, figsize=(12, 15), constrained_layout=True)
-    norm = Normalize(vmin=0, vmax=100)
+    norm = Normalize(vmin=0, vmax=1)
     image = None
 
     for ax, (agent, table) in zip(axes.flat, pairs):
         subset = data[(data["agent"] == agent) & (data["score_table"] == table)]
-        matrix = subset.pivot_table(index="d", columns="n", values="score_pct", aggfunc="mean")
+        matrix = subset.pivot_table(index="d", columns="n", values="score", aggfunc="mean")
         matrix = matrix.sort_index().sort_index(axis=1)
         image = ax.imshow(matrix.to_numpy(), origin="lower", aspect="auto", norm=norm, cmap="viridis")
         ax.set_xticks(np.arange(len(matrix.columns)), labels=[int(v) for v in matrix.columns])
@@ -207,9 +206,9 @@ def plot_size_heatmaps(data: pd.DataFrame, output: Path) -> None:
         for row in range(len(matrix.index)):
             for column in range(len(matrix.columns)):
                 value = matrix.iloc[row, column]
-                ax.text(column, row, f"{value:.0f}", ha="center", va="center", fontsize=7,
-                        color="white" if value < 65 else "black")
-    fig.colorbar(image, ax=axes, label="Mean normalized final score (%)", shrink=0.65)
+                ax.text(column, row, f"{value:.2f}", ha="center", va="center", fontsize=7,
+                        color="white" if value < 0.65 else "black")
+    fig.colorbar(image, ax=axes, label="Mean normalized final score (0–1)", shrink=0.65)
     fig.suptitle("Game-size score maps (averaged over reroll budgets)", fontsize=16)
     finish_figure(fig, output, "size_score_heatmaps.png")
 
@@ -218,7 +217,7 @@ def plot_size_scaling(data: pd.DataFrame, output: Path) -> None:
     """Plot readable summaries across game size instead of dozens of lines."""
     data = add_derived_columns(data)
     summary = data.groupby(["score_table", "agent", "n"], as_index=False).agg(
-        score_pct=("score_pct", "mean"),
+        score=("score", "mean"),
         elapsed_per_game=("elapsed_per_game", "mean"),
         setup_ms_per_game=("setup_ms_per_game", "mean"),
         action_ms_per_decision=("action_ms_per_decision", "mean"),
@@ -231,7 +230,7 @@ def plot_size_scaling(data: pd.DataFrame, output: Path) -> None:
         color = AGENT_COLORS[agent]
         linestyle = "-" if table == "Random_Score_Table" else "--"
         for ax, metric in [
-            (axes[0, 0], "score_pct"),
+            (axes[0, 0], "score"),
             (axes[0, 1], "elapsed_per_game"),
             (axes[1, 0], "setup_ms_per_game"),
             (axes[1, 1], "action_ms_per_decision"),
@@ -239,7 +238,7 @@ def plot_size_scaling(data: pd.DataFrame, output: Path) -> None:
             ax.plot(frame["n"], frame[metric], marker="o", color=color, linestyle=linestyle, label=label)
 
     panels = [
-        ("Mean score by game size", "Normalized final score (%)", False),
+        ("Mean score by game size", "Normalized final score (0–1)", False),
         ("Elapsed time by game size", "Seconds per game", True),
         ("Setup time by game size", "Milliseconds per game", True),
         ("Action time by game size", "Milliseconds per decision", True),
@@ -251,7 +250,7 @@ def plot_size_scaling(data: pd.DataFrame, output: Path) -> None:
         if log_scale:
             ax.set_yscale("log")
         style_axes(ax)
-    axes[0, 0].set_ylim(0, 100)
+    axes[0, 0].set_ylim(0, 1)
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.02),
                ncol=3, frameon=False, fontsize=9)
@@ -312,7 +311,7 @@ def plot_size_score_vs_variables(data: pd.DataFrame, output: Path) -> None:
     }
     summaries = {
         variable: data.groupby(["score_table", "agent", variable], as_index=False)
-        .agg(score_pct=("score_pct", "mean"))
+        .agg(score=("score", "mean"))
         .sort_values(variable)
         for variable in labels
     }
@@ -325,16 +324,16 @@ def plot_size_score_vs_variables(data: pd.DataFrame, output: Path) -> None:
             label = f"{agent_name(agent)} - {table_name(table)}"
             color = AGENT_COLORS[agent]
             linestyle = "-" if table == "Random_Score_Table" else "--"
-            ax.plot(frame[variable], frame["score_pct"], marker="o",
+            ax.plot(frame[variable], frame["score"], marker="o",
                     color=color, linestyle=linestyle, label=label)
         ax.set_title(f"Score vs. {variable}")
         ax.set_xlabel(xlabel)
         if variable == "r":
             ax.set_xticks(sorted(summary[variable].unique()))
-        ax.set_ylim(0, 100)
+        ax.set_ylim(0, 1)
         style_axes(ax)
 
-    axes[0].set_ylabel("Mean normalized final score (%)")
+    axes[0].set_ylabel("Mean normalized final score (0–1)")
     handles, legend_labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, legend_labels, loc="upper center", bbox_to_anchor=(0.5, 0.01),
                ncol=3, frameon=False, fontsize=9)
@@ -355,12 +354,12 @@ def plot_realistic_options(data: pd.DataFrame, output: Path) -> None:
         frame = frame.sort_values("r")
         color = AGENT_COLORS[agent]
         label = agent_name(agent)
-        axes[0].plot(frame["r"], frame["score_pct"], marker="o", label=label, color=color)
-        axes[1].plot(frame["r"], frame["score_sd_pct"], marker="o", label=label, color=color)
+        axes[0].plot(frame["r"], frame["score"], marker="o", label=label, color=color)
+        axes[1].plot(frame["r"], frame["score_sd"], marker="o", label=label, color=color)
     axes[0].set_title("Mean score vs. reroll budget")
-    axes[0].set_ylabel("Mean normalized final score (%)")
+    axes[0].set_ylabel("Mean normalized final score (0–1)")
     axes[1].set_title("Score variability vs. reroll budget")
-    axes[1].set_ylabel("Score standard deviation (percentage points)")
+    axes[1].set_ylabel("Score standard deviation")
     for ax in axes:
         ax.set_xlabel("Rerolls available (r)")
         ax.set_ylim(bottom=0)
@@ -375,21 +374,21 @@ def plot_realistic_options(data: pd.DataFrame, output: Path) -> None:
         label = agent_name(agent)
         axes[0].plot(frame["setup_ms_per_game"], frame["action_ms_per_decision"],
                      marker="o", label=label, color=color)
-        axes[1].plot(frame["elapsed_per_game"], frame["score_pct"],
+        axes[1].plot(frame["elapsed_per_game"], frame["score"],
                      marker="o", label=label, color=color)
     axes[0].set_title("Setup time vs. action time")
     axes[0].set_xlabel("Setup milliseconds per game")
     axes[0].set_ylabel("Action milliseconds per decision")
     axes[1].set_title("Quality vs. total runtime")
     axes[1].set_xlabel("Elapsed seconds per game")
-    axes[1].set_ylabel("Mean normalized final score (%)")
+    axes[1].set_ylabel("Mean normalized final score (0–1)")
     axes[1].set_xscale("log")
-    axes[1].set_ylim(0, 100)
+    axes[1].set_ylim(0, 1)
     for _, row in data.iterrows():
         label = f"r={int(row['r'])}"
         axes[0].annotate(label, (row["setup_ms_per_game"], row["action_ms_per_decision"]),
                          textcoords="offset points", xytext=(4, 4), fontsize=8)
-        axes[1].annotate(label, (row["elapsed_per_game"], row["score_pct"]),
+        axes[1].annotate(label, (row["elapsed_per_game"], row["score"]),
                          textcoords="offset points", xytext=(4, 4), fontsize=8)
     for ax in axes:
         ax.legend(frameon=False)
@@ -401,8 +400,8 @@ def plot_mcts_options(data: pd.DataFrame, output: Path) -> None:
     """Generate alternative MCTS plots for quality, cost, and tradeoffs."""
     data = add_derived_columns(data)
     summary = data.groupby("N", as_index=False).agg(
-        score_pct=("score_pct", "mean"),
-        score_sd_pct=("score_sd_pct", "mean"),
+        score=("score", "mean"),
+        score_sd=("score_sd", "mean"),
         elapsed_per_game=("elapsed_per_game", "mean"),
         setup_ms_per_game=("setup_ms_per_game", "mean"),
         action_ms_per_decision=("action_ms_per_decision", "mean"),
@@ -411,8 +410,8 @@ def plot_mcts_options(data: pd.DataFrame, output: Path) -> None:
     # Each variable against simulations.
     fig, axes = plt.subplots(2, 2, figsize=(13, 9), constrained_layout=True)
     series = [
-        ("score_pct", "Mean score (%)", "Mean score vs. simulations", False),
-        ("score_sd_pct", "Score SD (percentage points)", "Score variability vs. simulations", False),
+        ("score", "Mean score (0–1)", "Mean score vs. simulations", False),
+        ("score_sd", "Score standard deviation", "Score variability vs. simulations", False),
         ("elapsed_per_game", "Seconds per game", "Elapsed time vs. simulations", True),
         ("action_ms_per_decision", "Milliseconds per decision", "Action time vs. simulations", True),
     ]
@@ -424,34 +423,34 @@ def plot_mcts_options(data: pd.DataFrame, output: Path) -> None:
         ax.set_xscale("log", base=2)
         if log_y:
             ax.set_yscale("log")
-        if column == "score_pct":
-            ax.set_ylim(0, 100)
+        if column == "score":
+            ax.set_ylim(0, 1)
         style_axes(ax)
-    best = summary.loc[summary["score_pct"].idxmax()]
+    best = summary.loc[summary["score"].idxmax()]
     previous = summary.iloc[-2]
-    gain = best["score_pct"] - previous["score_pct"]
-    axes[0, 0].annotate(f"Best observed: {best['score_pct']:.1f}%\nN={int(best['N'])}",
-                         (best["N"], best["score_pct"]), textcoords="offset points",
+    gain = best["score"] - previous["score"]
+    axes[0, 0].annotate(f"Best observed: {best['score']:.3f}\nN={int(best['N'])}",
+                         (best["N"], best["score"]), textcoords="offset points",
                          xytext=(-75, 18), arrowprops={"arrowstyle": "->"}, fontsize=9)
-    axes[0, 0].annotate(f"Last-step gain: {gain:.1f} percentage points",
-                         (summary.iloc[-1]["N"], summary.iloc[-1]["score_pct"]),
+    axes[0, 0].annotate(f"Last-step gain: {gain:.3f}",
+                         (summary.iloc[-1]["N"], summary.iloc[-1]["score"]),
                          textcoords="offset points", xytext=(-125, -35), fontsize=8)
     fig.suptitle("MCTS variable relationships", fontsize=16)
     finish_figure(fig, output, "mcts_variable_relationships.png")
 
     # Direct quality/cost tradeoffs.
     fig, axes = plt.subplots(1, 2, figsize=(13, 5), constrained_layout=True)
-    axes[0].plot(summary["elapsed_per_game"], summary["score_pct"], marker="o", color="#7A5195")
-    axes[1].plot(summary["action_ms_per_decision"], summary["score_pct"], marker="o", color="#EF5675")
+    axes[0].plot(summary["elapsed_per_game"], summary["score"], marker="o", color="#7A5195")
+    axes[1].plot(summary["action_ms_per_decision"], summary["score"], marker="o", color="#EF5675")
     for ax, xlabel, title in [
         (axes[0], "Elapsed seconds per game", "Score vs. elapsed runtime"),
         (axes[1], "Action milliseconds per decision", "Score vs. action-selection cost"),
     ]:
         ax.set_title(title)
         ax.set_xlabel(xlabel)
-        ax.set_ylabel("Mean normalized final score (%)")
+        ax.set_ylabel("Mean normalized final score (0–1)")
         ax.set_xscale("log")
-        ax.set_ylim(0, 100)
+        ax.set_ylim(0, 1)
         style_axes(ax)
     finish_figure(fig, output, "mcts_quality_cost_tradeoffs.png")
 
@@ -463,15 +462,15 @@ def plot_mcts_options(data: pd.DataFrame, output: Path) -> None:
         panel_column = column % 4
         score_ax = axes[panel_row, panel_column]
         runtime_ax = axes[panel_row + 2, panel_column]
-        score_ax.plot(frame["N"], frame["score_pct"], marker="o", color="#4C78A8")
+        score_ax.plot(frame["N"], frame["score"], marker="o", color="#4C78A8")
         runtime_ax.plot(frame["N"], frame["elapsed_per_game"], marker="o", color="#F58518")
         score_ax.set_title(f"r = {int(roll)}")
         for ax in [score_ax, runtime_ax]:
             ax.set_xscale("log", base=2)
             ax.set_xlabel("N simulations")
             style_axes(ax)
-        score_ax.set_ylim(0, 100)
-        score_ax.set_ylabel("Score (%)")
+        score_ax.set_ylim(0, 1)
+        score_ax.set_ylabel("Score (0–1)")
         runtime_ax.set_yscale("log")
         runtime_ax.set_ylabel("Seconds/game")
     fig.suptitle("MCTS score and runtime by reroll budget", fontsize=16)
@@ -492,13 +491,13 @@ def plot_size_options(data: pd.DataFrame, output: Path) -> None:
             ax = axes[row, column]
             subset = data[(data["score_table"] == table) & (data["agent"] == agent)]
             for dice, frame in subset.groupby("d", sort=True):
-                line = frame.groupby("n", as_index=False)["score_pct"].mean().sort_values("n")
-                ax.plot(line["n"], line["score_pct"], marker="o", alpha=0.85,
+                line = frame.groupby("n", as_index=False)["score"].mean().sort_values("n")
+                ax.plot(line["n"], line["score"], marker="o", alpha=0.85,
                         color=plt.cm.viridis(d_norm(dice)))
             ax.set_title(f"{agent_name(agent)} - {table_name(table)}")
             ax.set_xlabel("Number of dice (n)")
-            ax.set_ylabel("Mean score (%)")
-            ax.set_ylim(0, 100)
+            ax.set_ylabel("Mean score (0–1)")
+            ax.set_ylim(0, 1)
             style_axes(ax)
     fig.colorbar(ScalarMappable(norm=d_norm, cmap="viridis"), ax=axes,
                  label="Face/count buckets (d)", shrink=0.7)
@@ -513,13 +512,13 @@ def plot_size_options(data: pd.DataFrame, output: Path) -> None:
             ax = axes[row, column]
             subset = data[(data["score_table"] == table) & (data["agent"] == agent)]
             for dice_count, frame in subset.groupby("n", sort=True):
-                line = frame.groupby("d", as_index=False)["score_pct"].mean().sort_values("d")
-                ax.plot(line["d"], line["score_pct"], marker="o", alpha=0.85,
+                line = frame.groupby("d", as_index=False)["score"].mean().sort_values("d")
+                ax.plot(line["d"], line["score"], marker="o", alpha=0.85,
                         color=plt.cm.plasma(n_norm(dice_count)))
             ax.set_title(f"{agent_name(agent)} - {table_name(table)}")
             ax.set_xlabel("Face/count buckets (d)")
-            ax.set_ylabel("Mean score (%)")
-            ax.set_ylim(0, 100)
+            ax.set_ylabel("Mean score (0–1)")
+            ax.set_ylim(0, 1)
             style_axes(ax)
     fig.colorbar(ScalarMappable(norm=n_norm, cmap="plasma"), ax=axes,
                  label="Number of dice (n)", shrink=0.7)
@@ -528,7 +527,7 @@ def plot_size_options(data: pd.DataFrame, output: Path) -> None:
 
     # Runtime and quality on the same x variable, separated by table.
     summary = data.groupby(["score_table", "agent", "n"], as_index=False).agg(
-        score_pct=("score_pct", "mean"),
+        score=("score", "mean"),
         elapsed_per_game=("elapsed_per_game", "mean"),
     )
     fig, axes = plt.subplots(1, 2, figsize=(14, 5), constrained_layout=True)
@@ -536,16 +535,16 @@ def plot_size_options(data: pd.DataFrame, output: Path) -> None:
         subset = summary[summary["score_table"] == table]
         for agent, frame in subset.groupby("agent", sort=True):
             frame = frame.sort_values("n")
-            ax.plot(frame["elapsed_per_game"], frame["score_pct"], marker="o",
+            ax.plot(frame["elapsed_per_game"], frame["score"], marker="o",
                     color=AGENT_COLORS[agent], label=agent_name(agent))
             for _, row in frame.iloc[[0, -1]].iterrows():
-                ax.annotate(f"n={int(row['n'])}", (row["elapsed_per_game"], row["score_pct"]),
+                ax.annotate(f"n={int(row['n'])}", (row["elapsed_per_game"], row["score"]),
                             textcoords="offset points", xytext=(4, 4), fontsize=8)
         ax.set_title(f"{table_name(table)} quality vs. runtime")
         ax.set_xlabel("Elapsed seconds per game")
-        ax.set_ylabel("Mean normalized final score (%)")
+        ax.set_ylabel("Mean normalized final score (0–1)")
         ax.set_xscale("log")
-        ax.set_ylim(0, 100)
+        ax.set_ylim(0, 1)
         ax.legend(frameon=False)
         style_axes(ax)
     finish_figure(fig, output, "size_quality_vs_runtime.png")

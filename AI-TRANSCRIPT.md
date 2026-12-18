@@ -650,8 +650,192 @@ Regenerated:
 
 The changes are in `visualizations.py`, which has no reported errors.
 
+User: how is elapsed time per game in realistic benchmark calculated?
+
+Codex: I’ll trace the timing from `evaluate.py` into the visualization code so the explanation distinguishes the measured batch runtime from the derived per-game value.
+
+Ran terminal command: Select-String -Path 'results/evaluate.py','results/visualizations.py','AI-TRANSCRIPT.md' -Pattern 'ex_time|elapsed_per_game|sample_size|score_ss|evaluate\(' -Context 3,4
+
+
+
+In the realistic benchmark, **elapsed time per game** is calculated as:
+
+```python
+elapsed_per_game = ex_time / score_ss
+```
+
+In `evaluate.py`, timing starts before the benchmark loop:
+
+```python
+start_time = time.time()
+```
+
+The loop runs **100 games**:
+
+```python
+for _ in range(sample_size):
+```
+
+Then `ex_time` is recorded as:
+
+```python
+time.time() - start_time
+```
+
+So the chart’s value is effectively:
+
+```text
+elapsed time per game =
+total wall-clock time for 100 games / 100
+```
+
+This calculation is implemented in `visualizations.py`.
+
+It includes:
+
+- Game construction
+- Agent setup
+- Action selection
+- State transitions
+- Score calculation
+- Other execution overhead
+
+It is **not just action-selection time**. The separate action-time panel measures only the average time for one decision. The elapsed-time panel measures the complete average runtime of one game.
+
+User: make that the standard accross all charts as opposed to execution time for 100 games
+
+Codex: I’ll standardize every chart that currently uses raw `ex_time` so runtime is shown as **elapsed seconds per game**. That includes the total-time comparison and the size-experiment correlation chart; existing charts already use the normalized metric.
+
+Ran terminal command: Select-String -Path 'results/visualizations.py' -Pattern 'ex_time|total_time|batch time|100-game|elapsed_per_game' -Context 2,2
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+
+
+The raw-batch chart and correlation chart are now converted to the normalized per-game metric. I’m regenerating and checking the outputs to ensure no chart still presents `ex_time` as the displayed runtime measure.
+
+Ran terminal command: & 'C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\.venv\Scripts\python.exe' results\visualizations.py
+
+Checked , no problems found
+
+
+
+Standardized the runtime display across the charts:
+
+- `size_total_time_vs_variables.png` now shows **elapsed seconds per game**, not seconds per 100-game batch.
+- `size_variable_correlations.png` now correlates variables with **elapsed time per game**.
+- Existing runtime charts already used `elapsed_per_game`.
+
+The calculation remains:
+
+```text
+elapsed time per game = ex_time / score_ss
+```
+
+The raw `ex_time` column remains in the CSVs, but charts now consistently display the normalized per-game value. `visualizations.py` was regenerated and has no reported errors.
+
+User: there are a few charts with a second line in the title that essentially repeats the first. remove anything unnecessary 
+
+Codex: I’ll remove redundant subtitle lines from the chart titles while preserving information that changes interpretation, such as units, averaging, or uncertainty definitions. I’ll inspect every multiline title in `visualizations.py` first.
+
+Ran terminal command: Select-String -Path 'results/visualizations.py' -Pattern 'suptitle|fig.text' -Context 1,3
+
+
+
+I’ll keep subtitles only when they provide essential interpretation—such as the realistic benchmark’s error-bar meaning. I’ll remove the redundant explanatory second lines from the time, MCTS grid, and size small-multiple titles, and simplify the score title wording.
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+Ran terminal command: & 'C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\.venv\Scripts\python.exe' results\visualizations.py
+
+Checked , no problems found
+
+Ran terminal command: Select-String -Path 'results/visualizations.py' -Pattern 'suptitle\(.*\\n|\\n.*averages|Top two rows|Each panel is one agent/table|Average of mean'
+
+
+
+Cleaned up the chart titles in `visualizations.py`:
+
+- Removed redundant second title lines from the elapsed-time chart.
+- Removed the explanatory second line from the MCTS score/runtime grid.
+- Removed repeated small-multiple explanations from the dice and bucket charts.
+- Simplified “Average of mean scores” to “Mean score.”
+- Kept the realistic benchmark subtitle because it explains the **±1 SD error bars**, which is important.
+
+All charts were regenerated successfully, and no Python errors were reported.
+
+User: put scores back between 0 and 1 instead of being %s
+
+Codex: I’ll switch all displayed score values back to their original normalized `[0, 1]` scale, including axes, heatmap color ranges, annotations, and error bars. Runtime units and timing charts will remain unchanged.
+
+Ran terminal command: Select-String -Path 'results/visualizations.py' -Pattern 'score_pct|score_sd_pct|score \(%\)|score \(percentage|score\(%\)|score_pct|vmax=100|set_ylim\(0, 100\)|Normalized final score|Mean normalized final score|Score \(%\)' -Context 1,2
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+Ran terminal command: Get-Content 'results/visualizations.py' | Select-Object -Skip 132 -First 58
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+Ran terminal command: Select-String -Path 'results/visualizations.py' -Pattern 'score_pct|score_sd_pct|score \(%\)|percentage points|vmax=100|set_ylim\(0, 100\)|score \(%\)|score\(percentage' -Context 0,1
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+Ran terminal command: Select-String -Path 'results/visualizations.py' -Pattern 'score_pct|score_sd_pct|score \(%\)|percentage points|vmax=100|set_ylim\(0, 100\)|score\(percentage' -Context 0,1; & 'C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\.venv\Scripts\python.exe' -m py_compile results\visualizations.py
+
+Ran terminal command: & 'C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\.venv\Scripts\python.exe' results\visualizations.py
+
+Checked , no problems found
+
+Ran terminal command: Get-Content 'results/visualizations.py' | Select-Object -Skip 190 -First 28
+
+
+
+The conversion is complete, but the heatmap annotations were still formatted as whole numbers, which made normalized scores appear as `0` or `1`. I’m changing those labels to two decimal places so the 0–1 values remain informative.
+
+update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+Completed with input: update: C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\results\visualizations.py
+
+Ran terminal command: & 'C:\Users\levgr\OneDrive\Documents\CodingProjects\School\CSCI 4511\dice-throne-ai\.venv\Scripts\python.exe' results\visualizations.py
+
+Checked , no problems found
+
+Ran terminal command: Select-String -Path 'results/visualizations.py' -Pattern 'score_pct|score_sd_pct|set_ylim\(0, 100\)|vmax=100|Score \(%\)|score \(%\)|percentage points'
+
+
+
+Changed all score visualizations from percentages to normalized **0–1 scores**.
+
+Updated:
+
+- Score axes and labels
+- Score error bars
+- MCTS annotations
+- Heatmap color scales and values
+- Score-versus-runtime charts
+- Score-versus-`n`, `r`, and `d` charts
+- Score standard-deviation labels
+
+Heatmap values now display two decimals instead of rounding to `0` or `1`.
+
+All charts were regenerated in `results/plots/`, and `visualizations.py` has no reported errors.
 ## Create a clean report diagram
-# Create a clean report diagram
 
 > Make this into a diagram that is clear to use in a report. It should have a white background with black outlines and text. Colors should be used, but not overdone. Do not include any of the art.
 >
